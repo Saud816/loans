@@ -14,14 +14,12 @@
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--ink:#14213d;--mut:#5c667a;--line:#dfe3ea;--acc:#14477a;--soft:#e8f0f8;color-scheme:light}
 *{box-sizing:border-box;margin:0;padding:0}
-[hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:16px 14px 28px}
 main{max-width:480px;margin:auto;display:grid;gap:12px}
 h1{font-size:1.35rem}h2{font-size:1rem;margin-bottom:8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
 label{display:block;font-weight:600;margin-bottom:4px}
 input{width:100%;font:inherit;font-size:1.25rem;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);direction:ltr;text-align:right}
-input+label{margin-top:12px}
 :focus-visible{outline:3px solid #6ea8dc;outline-offset:1px}
 .terms{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:8px 4px}
@@ -47,8 +45,6 @@ summary{cursor:pointer;font-weight:600}
 <section class="card">
   <label for="amount">مبلغ القرض المطلوب (د.ب)</label>
   <input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.000">
-  <label for="salary">الأساسي (د.ب) — اختياري</label>
-  <input id="salary" inputmode="decimal" autocomplete="off" placeholder="0.000">
 </section>
 <section class="card">
   <h2>مدة السداد (شهر) ونسبة الفائدة</h2>
@@ -63,7 +59,6 @@ summary{cursor:pointer;font-weight:600}
   <div class="row" style="border:0"><span>قيمة الفائدة</span><strong id="int">0.000</strong></div>
   <div class="row"><span>مبلغ القرض الممنوح</span><strong id="net">0.000</strong></div>
   <div class="row"><span>إجمالي السداد</span><strong id="total">0.000</strong></div>
-  <div class="row" id="pctRow" hidden><span>القسط من الأساسي</span><strong id="pct"></strong></div>
 </section>
 <section class="card">
   <h2>مقارنة المدد</h2>
@@ -82,7 +77,7 @@ summary{cursor:pointer;font-weight:600}
 <script>
 const TERMS=[12,24,36,48], DEF=[3,6,9,12], KEY='loanCalc.v1';
 const $=id=>document.getElementById(id);
-let S={amount:'',salary:'',i:0,rates:[...DEF]};
+let S={amount:'',i:0,rates:[...DEF]};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S={...S,...s}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function num(t){
@@ -94,15 +89,13 @@ const fmt=n=>n.toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDi
 /* معادلات ملف الإكسل: G=D*F  H=D-G  I=D/E */
 const calc=(D,E,F)=>{const G=D*F;return{G,H:D-G,I:D/E}};
 function render(){
-  const D=num(S.amount), B=num(S.salary), ok=!isNaN(D);
+  const D=num(S.amount), ok=!isNaN(D);
   $('amount').setAttribute('aria-invalid',!ok);
   const show=v=>ok?fmt(v):'—';
   const r=calc(ok?D:0,TERMS[S.i],S.rates[S.i]/100);
   $('inst').textContent=show(r.I); $('int').textContent=show(r.G);
   $('net').textContent=show(r.H); $('total').textContent=show(ok?D:0);
   $('months').textContent=TERMS[S.i];
-  $('pctRow').hidden=!(ok&&D>0&&B>0);
-  if(B>0)$('pct').textContent=(r.I/B*100).toFixed(1)+'%';
   $('terms').querySelectorAll('button').forEach((b,i)=>{b.setAttribute('aria-pressed',i===S.i);b.querySelector('small').textContent=S.rates[i]+'%'});
   $('tbody').innerHTML=TERMS.map((E,i)=>{const x=calc(ok?D:0,E,S.rates[i]/100);
     return `<tr class="${i===S.i?'on':''}"><td>${E}</td><td>${+S.rates[i]}%</td><td>${show(x.G)}</td><td>${show(x.H)}</td><td>${show(x.I)}</td></tr>`}).join('');
@@ -115,7 +108,7 @@ TERMS.forEach((E,i)=>{
   $('r'+i).oninput=e=>{const v=num(e.target.value);if(e.target.value.trim()&&v>=0&&v<=100){S.rates[i]=v;save();render()}};
   $('r'+i).onblur=e=>e.target.value=S.rates[i];
 });
-['amount','salary'].forEach(k=>{$(k).value=S[k];$(k).oninput=e=>{S[k]=e.target.value;save();render()}});
+['amount'].forEach(k=>{$(k).value=S[k];$(k).oninput=e=>{S[k]=e.target.value;save();render()}});
 $('reset').onclick=()=>{S.rates=[...DEF];DEF.forEach((v,i)=>$('r'+i).value=v);save();render()};
 render();
 </script>
