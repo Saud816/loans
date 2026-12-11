@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حاسبة القروض</title>
+<meta name="claude:search" content="حاسبة قروض عربية للهاتف: يُدخل المستخدم مبلغ القرض ويختار مدة السداد فيظهر القسط الشهري وقيمة الفائدة المخصومة والمبلغ الممنوح، مع جدول مقارنة للمدد. Loan installment calculator.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f6f7f9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="القروض">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14213d;--mut:#5c667a;--line:#dfe3ea;--acc:#14477a;--soft:#e8f0f8;color-scheme:light}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:16px 14px 28px}
+main{max-width:480px;margin:auto;display:grid;gap:12px}
+h1{font-size:1.35rem}h2{font-size:1rem;margin-bottom:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+label{display:block;font-weight:600;margin-bottom:4px}
+input{width:100%;font:inherit;font-size:1.25rem;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);direction:ltr;text-align:right}
+input+label{margin-top:12px}
+:focus-visible{outline:3px solid #6ea8dc;outline-offset:1px}
+.terms{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:8px 4px}
+.terms button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.terms small{display:block;font-size:.75rem;opacity:.85}
+.hero{background:var(--soft);text-align:center}
+.hero b{display:block;font-size:2.2rem;color:var(--acc);line-height:1.3}
+.row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+.row span{color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:.82rem;font-variant-numeric:tabular-nums}
+th,td{padding:7px 2px;text-align:center;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600}
+tr.on{background:var(--soft);font-weight:700}
+summary{cursor:pointer;font-weight:600}
+.rates{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;margin:10px 0}
+.rates label{margin:0;font-weight:400}
+.note{font-size:.82rem;color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<h1>حاسبة القروض</h1>
+<section class="card">
+  <label for="amount">مبلغ القرض المطلوب (د.ب)</label>
+  <input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.000">
+  <label for="salary">الأساسي (د.ب) — اختياري</label>
+  <input id="salary" inputmode="decimal" autocomplete="off" placeholder="0.000">
+</section>
+<section class="card">
+  <h2>مدة السداد (شهر) ونسبة الفائدة</h2>
+  <div class="terms" id="terms"></div>
+</section>
+<section class="card hero" aria-live="polite">
+  <div>القسط الشهري</div>
+  <b id="inst">0.000</b>
+  <div class="note">دينار بحريني لمدة <span id="months">12</span> شهراً</div>
+</section>
+<section class="card">
+  <div class="row" style="border:0"><span>قيمة الفائدة</span><strong id="int">0.000</strong></div>
+  <div class="row"><span>مبلغ القرض الممنوح</span><strong id="net">0.000</strong></div>
+  <div class="row"><span>إجمالي السداد</span><strong id="total">0.000</strong></div>
+  <div class="row" id="pctRow" hidden><span>القسط من الأساسي</span><strong id="pct"></strong></div>
+</section>
+<section class="card">
+  <h2>مقارنة المدد</h2>
+  <table>
+    <thead><tr><th>المدة</th><th>النسبة</th><th>الفائدة</th><th>الممنوح</th><th>القسط</th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</section>
+<details class="card">
+  <summary>تعديل نسب الفائدة</summary>
+  <div class="rates" id="rates"></div>
+  <button id="reset" type="button" style="width:100%">استعادة النسب الأصلية</button>
+</details>
+<p class="note">الفائدة = المبلغ × النسبة، والممنوح = المبلغ − الفائدة، والقسط = المبلغ ÷ المدة.</p>
+</main>
+<script>
+const TERMS=[12,24,36,48], DEF=[3,6,9,12], KEY='loanCalc.v1';
+const $=id=>document.getElementById(id);
+let S={amount:'',salary:'',i:0,rates:[...DEF]};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S={...S,...s}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function num(t){
+  t=String(t).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776)
+    .replace(/٫/g,'.').replace(/[,٬،\s]/g,'');
+  return /^(\d+\.?\d*|\.\d+)$/.test(t)?Number(t):(t===''?0:NaN);
+}
+const fmt=n=>n.toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
+/* معادلات ملف الإكسل: G=D*F  H=D-G  I=D/E */
+const calc=(D,E,F)=>{const G=D*F;return{G,H:D-G,I:D/E}};
+function render(){
+  const D=num(S.amount), B=num(S.salary), ok=!isNaN(D);
+  $('amount').setAttribute('aria-invalid',!ok);
+  const show=v=>ok?fmt(v):'—';
+  const r=calc(ok?D:0,TERMS[S.i],S.rates[S.i]/100);
+  $('inst').textContent=show(r.I); $('int').textContent=show(r.G);
+  $('net').textContent=show(r.H); $('total').textContent=show(ok?D:0);
+  $('months').textContent=TERMS[S.i];
+  $('pctRow').hidden=!(ok&&D>0&&B>0);
+  if(B>0)$('pct').textContent=(r.I/B*100).toFixed(1)+'%';
+  $('terms').querySelectorAll('button').forEach((b,i)=>{b.setAttribute('aria-pressed',i===S.i);b.querySelector('small').textContent=S.rates[i]+'%'});
+  $('tbody').innerHTML=TERMS.map((E,i)=>{const x=calc(ok?D:0,E,S.rates[i]/100);
+    return `<tr class="${i===S.i?'on':''}"><td>${E}</td><td>${+S.rates[i]}%</td><td>${show(x.G)}</td><td>${show(x.H)}</td><td>${show(x.I)}</td></tr>`}).join('');
+}
+TERMS.forEach((E,i)=>{
+  const b=document.createElement('button');b.type='button';b.innerHTML=`<strong>${E}</strong><small></small>`;
+  b.onclick=()=>{S.i=i;save();render()};$('terms').append(b);
+  $('rates').insertAdjacentHTML('beforeend',`<label for="r${i}">${E} شهراً (%)</label><input id="r${i}" inputmode="decimal">`);
+  $('r'+i).value=S.rates[i];
+  $('r'+i).oninput=e=>{const v=num(e.target.value);if(e.target.value.trim()&&v>=0&&v<=100){S.rates[i]=v;save();render()}};
+  $('r'+i).onblur=e=>e.target.value=S.rates[i];
+});
+['amount','salary'].forEach(k=>{$(k).value=S[k];$(k).oninput=e=>{S[k]=e.target.value;save();render()}});
+$('reset').onclick=()=>{S.rates=[...DEF];DEF.forEach((v,i)=>$('r'+i).value=v);save();render()};
+render();
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+</body>
+</html>
